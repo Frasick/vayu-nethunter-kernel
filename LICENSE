@@ -1,0 +1,11 @@
+GNU GENERAL PUBLIC LICENSE, Version 2 (GPL-2.0)
+
+This repository contains build scripts and configuration for a Linux kernel
+based on AnymoreKernel for Xiaomi POCO X3 Pro (vayu). The kernel source and
+its derived binary are licensed under the GNU General Public License v2.0.
+
+See the kernel's COPYING file for the full license text:
+https://github.com/LeTanVn/anymorekernel_xiaomi_vayu_upstream/blob/ksu/COPYING
+
+AnyKernel3 by osm0sis is used for packaging and has its own license:
+https://github.com/osm0sis/AnyKernel3
