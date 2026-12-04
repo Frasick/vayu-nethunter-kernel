@@ -1,0 +1,71 @@
+name: Build NetHunter kernel for vayu
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout build files
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc ccache cpio flex bison libelf-dev libssl-dev \
+            rsync git wget python3 zip device-tree-compiler lz4 \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Get clang toolchain
+        run: |
+          git clone --depth=1 -b 14.0 \
+            https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r530567.git clang
+
+      - name: Get kernel source
+        run: |
+          git clone --depth=1 -b ksu \
+            https://github.com/LeTanVn/anymorekernel_xiaomi_vayu_upstream.git kernel
+          cp vayu_nethunter_defconfig kernel/arch/arm64/configs/
+
+      - name: Build kernel
+        run: |
+          set -e
+          cd kernel
+          export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
+          make O=out ARCH=arm64 SUBARCH=arm64 vayu_nethunter_defconfig
+          make -j"$(nproc)" O=out ARCH=arm64 SUBARCH=arm64 \
+            DTC_EXT=dtc \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            LD=ld.lld AR=llvm-ar NM=llvm-nm STRIP=llvm-strip \
+            OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf \
+            HOSTCC=clang HOSTCXX=clang++ HOSTAR=llvm-ar HOSTLD=ld.lld \
+            LLVM=1 LLVM_IAS=1 CC="ccache clang"
+          test -f out/arch/arm64/boot/Image
+          echo "Kernel built:"
+          ls -lh out/arch/arm64/boot/Image
+
+      - name: Package AnyKernel3
+        run: |
+          set -e
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          cp kernel/out/arch/arm64/boot/Image anykernel/Image
+          cp dtb.img anykernel/dtb.img
+          cp dtbo.img anykernel/dtbo.img
+          cp anykernel.sh anykernel/anykernel.sh
+          cp tools/kyriepatch.sh anykernel/tools/kyriepatch.sh
+          cd anykernel
+          zip -r9 "$GITHUB_WORKSPACE/nethunter-vayu-AnyKernel.zip" .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nethunter-vayu
+          path: nethunter-vayu-AnyKernel.zip
+          if-no-files-found: error
